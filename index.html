@@ -2880,6 +2880,112 @@
                             </div>
                         </div>
 
+                        <!-- DATA BACKUP & RESTORE (EXCEL / CSV IMPORT & EXPORT) -->
+                        <div id="data-backup-section"
+                            style="background: white; padding: 22px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 25px;">
+                            <h3
+                                style="margin-top: 0; color: #1e293b; font-size: 18px; display: flex; align-items: center; gap: 8px;">
+                                💾 Data Backup &amp; Migration (Import / Export)
+                            </h3>
+                            <p style="font-size: 13px; color: #64748b; margin-bottom: 18px;">
+                                Export your school's student and teacher records into Excel (.xlsx) or CSV format for backup, or import records directly.
+                            </p>
+
+                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+                                <div style="font-size: 13.5px; font-weight: 600; color: #1e293b;">📋 Blank Import Templates (Headers Only)</div>
+                                <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                                    <button type="button" class="btn-download-tpl" data-type="students" data-fmt="xlsx"
+                                        style="width: auto; padding: 6px 12px; font-size: 12px; background: #0284c7; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600;">
+                                        Students (.xlsx)
+                                    </button>
+                                    <button type="button" class="btn-download-tpl" data-type="students" data-fmt="csv"
+                                        style="width: auto; padding: 6px 12px; font-size: 12px; background: #0369a1; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600;">
+                                        Students (.csv)
+                                    </button>
+                                    <button type="button" class="btn-download-tpl" data-type="teachers" data-fmt="xlsx"
+                                        style="width: auto; padding: 6px 12px; font-size: 12px; background: #0284c7; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600;">
+                                        Teachers (.xlsx)
+                                    </button>
+                                    <button type="button" class="btn-download-tpl" data-type="teachers" data-fmt="csv"
+                                        style="width: auto; padding: 6px 12px; font-size: 12px; background: #0369a1; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600;">
+                                        Teachers (.csv)
+                                    </button>
+                                    <button type="button" id="btn-open-templates-folder"
+                                        style="width: auto; padding: 6px 12px; font-size: 12px; background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 4px; cursor: pointer; font-weight: 600;">
+                                        Open Folder
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- EXPORT BOX -->
+                            <div style="border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin-bottom: 16px; background: #ffffff;">
+                                <h4 style="margin: 0 0 10px 0; color: #1e293b; font-size: 15px; display: flex; align-items: center; gap: 6px;">
+                                    📤 Export Records (Backup)
+                                </h4>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr 140px auto; gap: 10px; align-items: flex-end;">
+                                    <div class="input-group" style="margin: 0;">
+                                        <label class="no-select" style="font-size: 12px;">Category</label>
+                                        <select id="backup-export-category">
+                                            <option value="students">Students by Class</option>
+                                            <option value="teachers">Teachers</option>
+                                        </select>
+                                    </div>
+                                    <div class="input-group" id="backup-export-class-group" style="margin: 0;">
+                                        <label class="no-select" style="font-size: 12px;">Select Class</label>
+                                        <select id="backup-export-class">
+                                            <option value="all">All Classes (Separate Sheets)</option>
+                                        </select>
+                                    </div>
+                                    <div class="input-group" style="margin: 0;">
+                                        <label class="no-select" style="font-size: 12px;">Format</label>
+                                        <select id="backup-export-format">
+                                            <option value="xlsx">Excel (.xlsx)</option>
+                                            <option value="csv">CSV (.csv)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <button type="button" id="btn-export-backup"
+                                            style="width: 100%; height: 38px; background-color: #10b981; font-weight: 600; padding: 0 18px;">
+                                            Export Now
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- IMPORT BOX -->
+                            <div style="border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; background: #ffffff;">
+                                <h4 style="margin: 0 0 10px 0; color: #1e293b; font-size: 15px; display: flex; align-items: center; gap: 6px;">
+                                    📥 Import Records
+                                </h4>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: flex-end;">
+                                    <div class="input-group" style="margin: 0;">
+                                        <label class="no-select" style="font-size: 12px;">Import Target</label>
+                                        <select id="backup-import-category">
+                                            <option value="students">Students Data</option>
+                                            <option value="teachers">Teachers Data</option>
+                                        </select>
+                                    </div>
+                                    <div class="input-group" id="backup-import-class-group" style="margin: 0;">
+                                        <label class="no-select" style="font-size: 12px;">Default Target Class (Optional)</label>
+                                        <select id="backup-import-class">
+                                            <option value="">Auto-detect from file 'Class Name' column</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <button type="button" id="btn-import-backup"
+                                            style="width: 100%; height: 38px; background-color: #2563eb; font-weight: 600; padding: 0 18px;">
+                                            Select File &amp; Import
+                                        </button>
+                                    </div>
+                                </div>
+                                <div style="font-size: 11.5px; color: #64748b; margin-top: 10px; line-height: 1.4;">
+                                    💡 <b>Note:</b> Supports <code>.xlsx</code> and <code>.csv</code> files. Media files (photos/signatures) are not stored in spreadsheets and will be skipped cleanly. Existing students with the same Roll and Class, or teachers with the same ID, will be updated.
+                                </div>
+                            </div>
+
+                            <div id="backup-feedback" style="display: none; margin-top: 14px; padding: 10px 14px; border-radius: 6px; font-size: 13px;"></div>
+                        </div>
+
                     </div>
                 </div>
             </div>

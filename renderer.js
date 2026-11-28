@@ -1163,6 +1163,7 @@ window.switchTab = function (tabId) {
     if (tabId === 'settings-admin') {
         loadAdminSettingsPage();
         loadSchoolInfo();
+        loadBackupClassesDropdown();
     }
     if (tabId === 'home-tab') loadDashboardStats();
 };
@@ -6389,6 +6390,164 @@ document.getElementById('btn-view-eula')?.addEventListener('click', () => {
             <p style="margin-bottom:0;">By signing below, or by clicking "I agree" when installing the Software, the Institute confirms that it has read and accepts this Agreement and the <b>EduKit Campus Privacy Policy</b>.</p>
         </div>`;
     openDetailsInfoModal('📜 End-User License Agreement (EULA)', html);
+});
+
+// ============================================================
+// DATA BACKUP & RESTORE (EXCEL / CSV IMPORT & EXPORT)
+// ============================================================
+
+async function loadBackupClassesDropdown() {
+    try {
+        const classes = await ipcRenderer.invoke('get-classes-list');
+        const exportSelect = document.getElementById('backup-export-class');
+        const importSelect = document.getElementById('backup-import-class');
+
+        if (exportSelect) {
+            exportSelect.innerHTML = '<option value="all">All Classes (Separate Sheets)</option>';
+            classes.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.textContent = c.class_name;
+                exportSelect.appendChild(opt);
+            });
+        }
+
+        if (importSelect) {
+            importSelect.innerHTML = '<option value="">Auto-detect from file \'Class Name\' column</option>';
+            classes.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.textContent = c.class_name;
+                importSelect.appendChild(opt);
+            });
+        }
+    } catch (err) {
+        console.error('loadBackupClassesDropdown error:', err);
+    }
+}
+
+function showBackupFeedback(msg, isSuccess) {
+    const el = document.getElementById('backup-feedback');
+    if (!el) return;
+    el.style.display = 'block';
+    el.style.backgroundColor = isSuccess ? '#ecfdf5' : '#fef2f2';
+    el.style.color = isSuccess ? '#065f46' : '#991b1b';
+    el.style.border = isSuccess ? '1px solid #a7f3d0' : '1px solid #fecaca';
+    el.innerHTML = msg;
+}
+
+// Category change listener for export
+document.getElementById('backup-export-category')?.addEventListener('change', (e) => {
+    const isTeachers = e.target.value === 'teachers';
+    const classGroup = document.getElementById('backup-export-class-group');
+    if (classGroup) {
+        classGroup.style.display = isTeachers ? 'none' : 'block';
+    }
+});
+
+// Category change listener for import
+document.getElementById('backup-import-category')?.addEventListener('change', (e) => {
+    const isTeachers = e.target.value === 'teachers';
+    const classGroup = document.getElementById('backup-import-class-group');
+    if (classGroup) {
+        classGroup.style.display = isTeachers ? 'none' : 'block';
+    }
+});
+
+// Download Templates (Students / Teachers, XLSX / CSV)
+document.querySelectorAll('.btn-download-tpl').forEach(btn => {
+    btn.addEventListener('click', async () => {
+        const type = btn.getAttribute('data-type');
+        const fmt = btn.getAttribute('data-fmt') || 'xlsx';
+        try {
+            const res = await ipcRenderer.invoke('download-template', type, fmt);
+            if (res && res.success) {
+                const label = type === 'teachers' ? 'Teacher' : 'Student';
+                showBackupFeedback(`✅ ${label} template (${fmt.toUpperCase()}) saved successfully at: <b>${escapeHtml(res.filePath)}</b>`, true);
+            } else if (res && !res.canceled) {
+                showBackupFeedback(`❌ Error saving template: ${escapeHtml(res.error || 'Unknown error')}`, false);
+            }
+        } catch (err) {
+            showBackupFeedback(`❌ Error: ${escapeHtml(err.message)}`, false);
+        }
+    });
+});
+
+// Open Templates Folder
+document.getElementById('btn-open-templates-folder')?.addEventListener('click', async () => {
+    try {
+        const res = await ipcRenderer.invoke('open-templates-folder');
+        if (!res || !res.success) {
+            showBackupFeedback(`❌ Could not open templates folder: ${escapeHtml(res ? res.error : '')}`, false);
+        }
+    } catch (err) {
+        showBackupFeedback(`❌ Error: ${escapeHtml(err.message)}`, false);
+    }
+});
+
+// Export Backup Button
+document.getElementById('btn-export-backup')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btn-export-backup');
+    const category = document.getElementById('backup-export-category')?.value || 'students';
+    const classId = document.getElementById('backup-export-class')?.value || 'all';
+    const format = document.getElementById('backup-export-format')?.value || 'xlsx';
+
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Exporting...';
+    }
+
+    try {
+        const res = await ipcRenderer.invoke('export-backup-data', { category, classId, format });
+        if (res && res.success) {
+            showBackupFeedback(`✅ Successfully exported <b>${res.count}</b> records to: <b>${escapeHtml(res.filePath)}</b>`, true);
+        } else if (res && !res.canceled) {
+            showBackupFeedback(`❌ Export failed: ${escapeHtml(res.error || 'Unknown error')}`, false);
+        }
+    } catch (err) {
+        showBackupFeedback(`❌ Export error: ${escapeHtml(err.message)}`, false);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Export Now';
+        }
+    }
+});
+
+// Import Backup Button
+document.getElementById('btn-import-backup')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btn-import-backup');
+    const category = document.getElementById('backup-import-category')?.value || 'students';
+    const defaultClassId = document.getElementById('backup-import-class')?.value || '';
+
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Importing...';
+    }
+
+    try {
+        const res = await ipcRenderer.invoke('import-backup-data', { category, defaultClassId });
+        if (res && res.success) {
+            let msg = `🎉 <b>Import Complete!</b><br>Processed: <b>${res.totalProcessed}</b> record(s) &bull; Inserted new: <b>${res.totalInserted}</b> &bull; Updated existing: <b>${res.totalUpdated}</b>`;
+            if (res.errors && res.errors.length > 0) {
+                msg += `<br><span style="color:#d97706;">⚠️ Warnings:</span><ul style="margin:4px 0 0 16px; padding:0;">` + res.errors.map(e => `<li>${escapeHtml(e)}</li>`).join('') + `</ul>`;
+            }
+            showBackupFeedback(msg, true);
+            // Refresh counts or cached pages if on students or teachers tab
+            if (typeof loadStudentsPage === 'function') loadStudentsPage();
+            if (typeof loadTeachersPage === 'function') loadTeachersPage();
+            if (typeof loadDashboardStats === 'function') loadDashboardStats();
+        } else if (res && !res.canceled) {
+            showBackupFeedback(`❌ Import failed: ${escapeHtml(res.error || 'Unknown error')}`, false);
+        }
+    } catch (err) {
+        showBackupFeedback(`❌ Import error: ${escapeHtml(err.message)}`, false);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Select File & Import';
+        }
+    }
 });
 
 function renderInfoGrid(items) {

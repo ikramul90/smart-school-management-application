@@ -13,7 +13,7 @@
     "app",
     "management",
     "admin",
-    "EduKit Campus", 
+    "EduKit Campus",
     "EduKit Solutions",
     "EduKit"
   ],
@@ -22,7 +22,8 @@
   "private": true,
   "type": "commonjs",
   "dependencies": {
-    "sqlite3": "^5.1.7"
+    "sqlite3": "^5.1.7",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "electron": "^31.0.0",
@@ -39,6 +40,10 @@
       {
         "from": "seed.sql",
         "to": "seed.sql"
+      },
+      {
+        "from": "templates",
+        "to": "templates"
       }
     ],
     "asarUnpack": [
@@ -76,7 +81,7 @@
       "createStartMenuShortcut": true,
       "shortcutName": "EduKit Campus",
       "installerIcon": "build/icon.ico",
-      "uninstallerIcon": "build/icon.ico",  
+      "uninstallerIcon": "build/icon.ico",
       "license": "build/eula.rtf"
     }
   }

@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const XLSX = require('xlsx');
 const db = require('./database.js');
 
 
@@ -2042,6 +2043,448 @@ ipcMain.handle('show-item-in-folder', async (event, fullPath) => {
         }
         return { success: false, error: 'File not found' };
     } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+
+// --- DATA BACKUP: EXCEL / CSV IMPORT & EXPORT HANDLERS ---
+
+function getTemplatesDir() {
+    const isPackaged = app && app.isPackaged;
+    if (isPackaged) {
+        const resPath = process.resourcesPath ? path.join(process.resourcesPath, 'templates') : null;
+        if (resPath && fs.existsSync(resPath)) return resPath;
+    }
+    return path.join(__dirname, 'templates');
+}
+
+ipcMain.handle('open-templates-folder', async () => {
+    try {
+        const tDir = getTemplatesDir();
+        if (!fs.existsSync(tDir)) {
+            fs.mkdirSync(tDir, { recursive: true });
+        }
+        await shell.openPath(tDir);
+        return { success: true, path: tDir };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+
+ipcMain.handle('download-template', async (event, templateType, format = 'xlsx') => {
+    try {
+        const tDir = getTemplatesDir();
+        const ext = format === 'csv' ? 'csv' : 'xlsx';
+        const prefix = templateType === 'teachers' ? 'teachers_import_template' : 'students_import_template';
+        const fileName = `${prefix}.${ext}`;
+        const sourcePath = path.join(tDir, fileName);
+
+        if (!fs.existsSync(sourcePath)) {
+            return { success: false, error: `Template file not found at: ${sourcePath}` };
+        }
+
+        const defaultSave = path.join(app.getPath('downloads'), fileName);
+        const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+            title: `Save ${templateType === 'teachers' ? 'Teacher' : 'Student'} Template (${ext.toUpperCase()})`,
+            defaultPath: defaultSave,
+            filters: ext === 'csv'
+                ? [{ name: 'CSV File', extensions: ['csv'] }]
+                : [{ name: 'Excel Spreadsheet', extensions: ['xlsx'] }]
+        });
+
+        if (canceled || !filePath) return { success: false, canceled: true };
+
+        fs.copyFileSync(sourcePath, filePath);
+        return { success: true, filePath };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+
+// Export Students or Teachers to XLSX / CSV
+ipcMain.handle('export-backup-data', async (event, options) => {
+    try {
+        const { category, classId, format } = options || {};
+        const ext = format === 'csv' ? 'csv' : 'xlsx';
+
+        if (category === 'teachers') {
+            const teachers = await new Promise((resolve, reject) => {
+                db.all(`SELECT teacher_id_number, name, title, contact_number, nid_number, blood_group, fathers_name, mothers_name, address FROM teachers ORDER BY id ASC`, [], (err, rows) => {
+                    if (err) reject(err);
+                    else resolve(rows || []);
+                });
+            });
+
+            if (teachers.length === 0) {
+                return { success: false, error: 'No teacher records found to export.' };
+            }
+
+            const rows = teachers.map(t => ({
+                'Teacher ID': t.teacher_id_number || '',
+                'Name': t.name || '',
+                'Title / Designation': t.title || '',
+                'Contact Number': t.contact_number || '',
+                'NID Number': t.nid_number || '',
+                'Blood Group': t.blood_group || '',
+                'Fathers Name': t.fathers_name || '',
+                'Mothers Name': t.mothers_name || '',
+                'Address': t.address || ''
+            }));
+
+            const defaultName = `Teachers_Backup_${new Date().toISOString().slice(0, 10)}.${ext}`;
+            const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+                title: 'Export Teachers Backup',
+                defaultPath: path.join(app.getPath('downloads'), defaultName),
+                filters: ext === 'csv' ? [{ name: 'CSV File', extensions: ['csv'] }] : [{ name: 'Excel Spreadsheet', extensions: ['xlsx'] }]
+            });
+
+            if (canceled || !filePath) return { success: false, canceled: true };
+
+            const ws = XLSX.utils.json_to_sheet(rows);
+            if (ext === 'csv') {
+                const csvData = XLSX.utils.sheet_to_csv(ws);
+                fs.writeFileSync(filePath, csvData, 'utf8');
+            } else {
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Teachers');
+                XLSX.writeFile(wb, filePath);
+            }
+
+            return { success: true, count: rows.length, filePath };
+        }
+
+        // Students Export
+        const classes = await new Promise((resolve, reject) => {
+            db.all(`SELECT id, class_name FROM classes WHERE is_active IS NULL OR is_active = 1 ORDER BY id ASC`, [], (err, rows) => {
+                if (err) reject(err);
+                else resolve(rows || []);
+            });
+        });
+
+        let targetClasses = classes;
+        if (classId && classId !== 'all') {
+            targetClasses = classes.filter(c => String(c.id) === String(classId));
+        }
+
+        if (targetClasses.length === 0) {
+            return { success: false, error: 'Selected class not found.' };
+        }
+
+        const classMap = new Map();
+        classes.forEach(c => classMap.set(c.id, c.class_name));
+
+        // Fetch students
+        let query = `SELECT s.*, c.class_name FROM students s LEFT JOIN classes c ON s.class_id = c.id WHERE s.status = 'Active'`;
+        const params = [];
+        if (classId && classId !== 'all') {
+            query += ` AND s.class_id = ?`;
+            params.push(classId);
+        }
+        query += ` ORDER BY s.class_id ASC, s.roll ASC`;
+
+        const students = await new Promise((resolve, reject) => {
+            db.all(query, params, (err, rows) => {
+                if (err) reject(err);
+                else resolve(rows || []);
+            });
+        });
+
+        if (students.length === 0) {
+            return { success: false, error: 'No student records found to export.' };
+        }
+
+        const formatStudentRow = (s) => ({
+            'Roll': s.roll || '',
+            'Class Name': s.class_name || classMap.get(s.class_id) || '',
+            'Student Name': s.name || '',
+            'Student ID': s.student_id_number || '',
+            'Gender': s.gender || '',
+            'Birth Reg No': s.birth_reg_number || '',
+            'Date of Birth': s.dob || '',
+            'Blood Group': s.blood_group || '',
+            'Fathers Name': s.fathers_name || '',
+            'Mothers Name': s.mothers_name || '',
+            'Guardian Name': s.guardian_name || '',
+            'Guardian Contact': s.guardian_contact || '',
+            'Address': s.address || '',
+            'Status': s.status || 'Active'
+        });
+
+        const defaultClassName = (classId && classId !== 'all') ? (targetClasses[0].class_name.replace(/[^a-zA-Z0-9_-]/g, '_')) : 'All_Classes';
+        const defaultName = `Students_${defaultClassName}_Backup_${new Date().toISOString().slice(0, 10)}.${ext}`;
+
+        const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+            title: 'Export Students Backup',
+            defaultPath: path.join(app.getPath('downloads'), defaultName),
+            filters: ext === 'csv' ? [{ name: 'CSV File', extensions: ['csv'] }] : [{ name: 'Excel Spreadsheet', extensions: ['xlsx'] }]
+        });
+
+        if (canceled || !filePath) return { success: false, canceled: true };
+
+        if (ext === 'csv') {
+            const allRows = students.map(formatStudentRow);
+            const ws = XLSX.utils.json_to_sheet(allRows);
+            const csvData = XLSX.utils.sheet_to_csv(ws);
+            fs.writeFileSync(filePath, csvData, 'utf8');
+        } else {
+            const wb = XLSX.utils.book_new();
+            if (classId && classId !== 'all') {
+                const sheetName = (targetClasses[0].class_name || 'Students').slice(0, 31).replace(/[:\\\/\?\*\[\]]/g, '_');
+                const ws = XLSX.utils.json_to_sheet(students.map(formatStudentRow));
+                XLSX.utils.book_append_sheet(wb, ws, sheetName);
+            } else {
+                // Multi-sheet: One sheet per class
+                let sheetsAdded = 0;
+                for (const cls of targetClasses) {
+                    const clsStudents = students.filter(s => s.class_id === cls.id);
+                    if (clsStudents.length > 0) {
+                        const sheetName = (cls.class_name || `Class_${cls.id}`).slice(0, 31).replace(/[:\\\/\?\*\[\]]/g, '_');
+                        const ws = XLSX.utils.json_to_sheet(clsStudents.map(formatStudentRow));
+                        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+                        sheetsAdded++;
+                    }
+                }
+                if (sheetsAdded === 0) {
+                    const ws = XLSX.utils.json_to_sheet(students.map(formatStudentRow));
+                    XLSX.utils.book_append_sheet(wb, ws, 'All Students');
+                }
+            }
+            XLSX.writeFile(wb, filePath);
+        }
+
+        return { success: true, count: students.length, filePath };
+    } catch (err) {
+        console.error('export-backup-data error:', err);
+        return { success: false, error: err.message };
+    }
+});
+
+// Import Students or Teachers from XLSX / CSV
+ipcMain.handle('import-backup-data', async (event, options) => {
+    try {
+        const { category, defaultClassId } = options || {};
+
+        const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+            title: `Select ${category === 'teachers' ? 'Teachers' : 'Students'} Excel or CSV File to Import`,
+            properties: ['openFile'],
+            filters: [
+                { name: 'Spreadsheets (*.xlsx, *.xls, *.csv)', extensions: ['xlsx', 'xls', 'csv'] }
+            ]
+        });
+
+        if (canceled || !filePaths || filePaths.length === 0) {
+            return { success: false, canceled: true };
+        }
+
+        const filePath = filePaths[0];
+        const wb = XLSX.readFile(filePath, { raw: false });
+
+        if (!wb.SheetNames || wb.SheetNames.length === 0) {
+            return { success: false, error: 'The selected file contains no sheets.' };
+        }
+
+        // Helper to normalize keys of an object to lowercase trimmed strings
+        const normalizeRow = (row) => {
+            const res = {};
+            for (const key of Object.keys(row)) {
+                const cleanKey = key.trim().toLowerCase().replace(/[\s_-]+/g, '');
+                res[cleanKey] = row[key];
+            }
+            return res;
+        };
+
+        if (category === 'teachers') {
+            let totalProcessed = 0;
+            let totalInserted = 0;
+            let totalUpdated = 0;
+            const errors = [];
+
+            // Combine all sheets or read first sheet
+            let rows = [];
+            for (const sheetName of wb.SheetNames) {
+                const sheet = wb.Sheets[sheetName];
+                const data = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+                rows = rows.concat(data);
+            }
+
+            if (rows.length === 0) {
+                return { success: false, error: 'No data rows found in the imported file.' };
+            }
+
+            for (let i = 0; i < rows.length; i++) {
+                const r = normalizeRow(rows[i]);
+                const teacherId = String(r.teacherid || r.id || r.teacheridnumber || '').trim();
+                const name = String(r.name || r.teachername || r.fullname || '').trim();
+                const title = String(r.title || r.designation || r.titledesignation || '').trim();
+                const contact = String(r.contact || r.contactnumber || r.phone || r.phonenumber || r.mobile || '').trim();
+                const nid = String(r.nid || r.nidnumber || '').trim();
+                const blood = String(r.blood || r.bloodgroup || '').trim();
+                const fathers = String(r.fathersname || r.fathername || '').trim();
+                const mothers = String(r.mothersname || r.mothername || '').trim();
+                const address = String(r.address || '').trim();
+
+                if (!name && !teacherId) continue; // Skip blank lines
+
+                if (!name) {
+                    errors.push(`Row ${i + 2}: Teacher Name is required.`);
+                    continue;
+                }
+
+                totalProcessed++;
+
+                // Check existing by teacher_id_number or name
+                const existing = await new Promise((resolve) => {
+                    if (teacherId) {
+                        db.get(`SELECT id FROM teachers WHERE teacher_id_number = ?`, [teacherId], (err, row) => resolve(row));
+                    } else {
+                        db.get(`SELECT id FROM teachers WHERE name = ?`, [name], (err, row) => resolve(row));
+                    }
+                });
+
+                if (existing) {
+                    await new Promise((resolve, reject) => {
+                        db.run(
+                            `UPDATE teachers SET name = ?, title = COALESCE(NULLIF(?, ''), title), contact_number = COALESCE(NULLIF(?, ''), contact_number), nid_number = COALESCE(NULLIF(?, ''), nid_number), blood_group = COALESCE(NULLIF(?, ''), blood_group), fathers_name = COALESCE(NULLIF(?, ''), fathers_name), mothers_name = COALESCE(NULLIF(?, ''), mothers_name), address = COALESCE(NULLIF(?, ''), address) WHERE id = ?`,
+                            [name, title, contact, nid, blood, fathers, mothers, address, existing.id],
+                            (err) => err ? reject(err) : resolve()
+                        );
+                    });
+                    totalUpdated++;
+                } else {
+                    await new Promise((resolve, reject) => {
+                        db.run(
+                            `INSERT INTO teachers (teacher_id_number, name, title, contact_number, nid_number, blood_group, fathers_name, mothers_name, address, photo_path, signature_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)`,
+                            [teacherId || null, name, title || null, contact || null, nid || null, blood || null, fathers || null, mothers || null, address || null],
+                            (err) => err ? reject(err) : resolve()
+                        );
+                    });
+                    totalInserted++;
+                }
+            }
+
+            await runDataChecks();
+            return {
+                success: true,
+                totalProcessed,
+                totalInserted,
+                totalUpdated,
+                errors: errors.slice(0, 5)
+            };
+        }
+
+        // Students Import
+        const classes = await new Promise((resolve, reject) => {
+            db.all(`SELECT id, class_name FROM classes`, [], (err, rows) => {
+                if (err) reject(err);
+                else resolve(rows || []);
+            });
+        });
+
+        const classMap = new Map();
+        classes.forEach(c => {
+            classMap.set(c.class_name.trim().toLowerCase(), c.id);
+            classMap.set(c.class_name.replace(/[^a-zA-Z0-9]/g, '').toLowerCase(), c.id);
+        });
+
+        let totalProcessed = 0;
+        let totalInserted = 0;
+        let totalUpdated = 0;
+        const errors = [];
+
+        for (const sheetName of wb.SheetNames) {
+            const sheet = wb.Sheets[sheetName];
+            const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+            // Check if sheet name matches a class name
+            const cleanSheetName = sheetName.trim().toLowerCase();
+            const sheetClassId = classMap.get(cleanSheetName) || classMap.get(cleanSheetName.replace(/[^a-zA-Z0-9]/g, ''));
+
+            for (let i = 0; i < rows.length; i++) {
+                const r = normalizeRow(rows[i]);
+                const rollStr = String(r.roll || r.classroll || r.rollno || '').trim();
+                const roll = parseInt(rollStr, 10);
+                const name = String(r.studentname || r.name || r.fullname || '').trim();
+
+                if (!roll && !name) continue; // Empty row
+
+                if (!roll || isNaN(roll)) {
+                    errors.push(`Sheet '${sheetName}' Row ${i + 2}: Invalid or missing Roll number.`);
+                    continue;
+                }
+                if (!name) {
+                    errors.push(`Sheet '${sheetName}' Row ${i + 2}: Student Name is missing.`);
+                    continue;
+                }
+
+                // Determine target class
+                const classNameField = String(r.classname || r.class || '').trim().toLowerCase();
+                let targetClassId = null;
+                if (classNameField) {
+                    targetClassId = classMap.get(classNameField) || classMap.get(classNameField.replace(/[^a-zA-Z0-9]/g, ''));
+                }
+                if (!targetClassId && sheetClassId) {
+                    targetClassId = sheetClassId;
+                }
+                if (!targetClassId && defaultClassId) {
+                    targetClassId = parseInt(defaultClassId, 10);
+                }
+
+                if (!targetClassId) {
+                    errors.push(`Sheet '${sheetName}' Row ${i + 2}: Could not determine Class for student '${name}'.`);
+                    continue;
+                }
+
+                const studentId = String(r.studentid || r.studentidnumber || '').trim();
+                const gender = String(r.gender || '').trim();
+                const birthReg = String(r.birthregno || r.birthregnumber || r.birthreg || '').trim();
+                const dob = String(r.dateofbirth || r.dob || '').trim();
+                const blood = String(r.bloodgroup || r.blood || '').trim();
+                const father = String(r.fathersname || r.fathername || '').trim();
+                const mother = String(r.mothersname || r.mothername || '').trim();
+                const guardian = String(r.guardianname || r.guardian || father || '').trim();
+                const contact = String(r.guardiancontact || r.contact || r.guardianphone || r.phone || '').trim();
+                const address = String(r.address || '').trim();
+                const status = String(r.status || 'Active').trim() || 'Active';
+
+                totalProcessed++;
+
+                // Check if student exists with same class_id and roll
+                const existing = await new Promise((resolve) => {
+                    db.get(`SELECT id FROM students WHERE class_id = ? AND roll = ?`, [targetClassId, roll], (err, row) => resolve(row));
+                });
+
+                if (existing) {
+                    await new Promise((resolve, reject) => {
+                        db.run(
+                            `UPDATE students SET name = ?, student_id_number = COALESCE(NULLIF(?, ''), student_id_number), gender = COALESCE(NULLIF(?, ''), gender), birth_reg_number = COALESCE(NULLIF(?, ''), birth_reg_number), dob = COALESCE(NULLIF(?, ''), dob), blood_group = COALESCE(NULLIF(?, ''), blood_group), fathers_name = COALESCE(NULLIF(?, ''), fathers_name), mothers_name = COALESCE(NULLIF(?, ''), mothers_name), guardian_name = COALESCE(NULLIF(?, ''), guardian_name), guardian_contact = COALESCE(NULLIF(?, ''), guardian_contact), address = COALESCE(NULLIF(?, ''), address), status = COALESCE(NULLIF(?, ''), status) WHERE id = ?`,
+                            [name, studentId, gender, birthReg, dob, blood, father, mother, guardian, contact, address, status, existing.id],
+                            (err) => err ? reject(err) : resolve()
+                        );
+                    });
+                    totalUpdated++;
+                } else {
+                    await new Promise((resolve, reject) => {
+                        db.run(
+                            `INSERT INTO students (roll, name, student_id_number, gender, birth_reg_number, dob, blood_group, fathers_name, mothers_name, guardian_name, guardian_contact, address, class_id, status, photo_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+                            [roll, name, studentId || null, gender || null, birthReg || null, dob || null, blood || null, father || null, mother || null, guardian || null, contact || null, address || null, targetClassId, status],
+                            (err) => err ? reject(err) : resolve()
+                        );
+                    });
+                    totalInserted++;
+                }
+            }
+        }
+
+        await runDataChecks();
+        return {
+            success: true,
+            totalProcessed,
+            totalInserted,
+            totalUpdated,
+            errors: errors.slice(0, 5)
+        };
+    } catch (err) {
+        console.error('import-backup-data error:', err);
         return { success: false, error: err.message };
     }
 });
