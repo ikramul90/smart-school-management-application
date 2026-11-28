@@ -5961,7 +5961,7 @@ document.getElementById('btn-promote-mode')?.addEventListener('click', () => tog
 // ============================================================
 // ADMIN SETTINGS & SECURITY (Settings -> Admin Info)
 // ============================================================
-let securityQuestionsVisible = true;
+let securityQuestionsVisible = false;
 
 async function loadAdminSettingsPage() {
     // Clear password inputs and status messages
