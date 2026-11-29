@@ -757,7 +757,13 @@ document.getElementById('btn-save-setup').addEventListener('click', async () => 
 
     if (result.success) {
         setupScreen.style.display = 'none';
-        if (schoolSetupScreen) {
+        if (currentVerifiedLicenseType === 'trial') {
+            // In trial version, skip school setup and academic setup completely
+            // Default school info & seed.sql have been imported automatically
+            await loadSchoolInfo();
+            await loadAcademicScheduleConfig();
+            loginScreen.style.display = 'block';
+        } else if (schoolSetupScreen) {
             schoolSetupScreen.style.display = 'block';
             await initSchoolSetupScreen();
         } else {

@@ -109,11 +109,96 @@ async function getLicenseStatus() {
     }
 }
 
+function getSeedSqlPath() {
+    const possibleSeedPaths = [
+        path.join(__dirname, 'seed.sql'),
+        path.join(process.resourcesPath || '', 'seed.sql'),
+        path.join(__dirname.replace('app.asar', 'app.asar.unpacked'), 'seed.sql')
+    ];
+    for (const p of possibleSeedPaths) {
+        if (p && fs.existsSync(p)) return p;
+    }
+    return null;
+}
+
+function getDemoLogoPath() {
+    const possibleLogoPaths = [
+        path.join(__dirname, 'build', 'demologo.png'),
+        path.join(process.resourcesPath || '', 'build', 'demologo.png'),
+        path.join(__dirname.replace('app.asar', 'app.asar.unpacked'), 'build', 'demologo.png'),
+        path.join(__dirname, 'assets', 'logo.png')
+    ];
+    for (const p of possibleLogoPaths) {
+        if (p && fs.existsSync(p)) return p;
+    }
+    return null;
+}
+
+async function applyTrialDefaultSetup() {
+    return new Promise((resolve) => {
+        // 1. Configure school_info with default trial information
+        const demoLogo = getDemoLogoPath();
+        let targetLogoPath = demoLogo;
+
+        if (demoLogo && fs.existsSync(demoLogo)) {
+            try {
+                const logosDir = getMediaDir('logos');
+                const destFile = path.join(logosDir, 'school_logo_trial.png');
+                fs.copyFileSync(demoLogo, destFile);
+                targetLogoPath = destFile;
+            } catch (e) {
+                console.error('Error copying demo logo to media dir:', e);
+            }
+        }
+
+        db.get("SELECT id FROM school_info ORDER BY id ASC LIMIT 1", [], (err, row) => {
+            const schoolName = "My school and college";
+            const schoolAddress = "my school address";
+
+            if (row) {
+                db.run(
+                    "UPDATE school_info SET name = ?, address = ?, logo_path = ? WHERE id = ?",
+                    [schoolName, schoolAddress, targetLogoPath, row.id]
+                );
+            } else {
+                db.run(
+                    "INSERT INTO school_info (name, address, logo_path, head_teacher_name, head_teacher_signature_path) VALUES (?, ?, ?, '', NULL)",
+                    [schoolName, schoolAddress, targetLogoPath]
+                );
+            }
+
+            // 2. Import seed.sql data so classes, subjects, teachers, and sample students exist
+            const seedPath = getSeedSqlPath();
+            if (seedPath) {
+                try {
+                    const sql = fs.readFileSync(seedPath, 'utf8');
+                    db.exec(sql, (execErr) => {
+                        if (execErr) console.error("Error executing seed.sql in trial setup:", execErr);
+                        else console.log("🌱 Trial default data successfully seeded from seed.sql!");
+                        runDataChecks().finally(() => resolve({ success: true }));
+                    });
+                } catch (readErr) {
+                    console.error("Could not read seed.sql for trial setup:", readErr);
+                    resolve({ success: true });
+                }
+            } else {
+                resolve({ success: true });
+            }
+        });
+    });
+}
+
 // Save a brand new admin profile (First-time setup)
 ipcMain.handle('setup-admin', async (event, data) => {
-    return new Promise((resolve) => {
+    return new Promise(async (resolve) => {
         const licenseType = (data && data.license_type === 'full') ? 'full' : 'trial';
         const trialStartedAt = (licenseType === 'trial') ? new Date().toISOString() : null;
+
+        // If trial version, apply default school info and import seed.sql automatically
+        if (licenseType === 'trial') {
+            await applyTrialDefaultSetup();
+        }
+
         const query = `INSERT INTO admin_profile (username, password_hash, q1, a1, q2, a2, q3, a3, q4, a4, q5, a5, license_type, trial_started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
         db.run(query, [
             data.username,

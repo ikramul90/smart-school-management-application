@@ -44,6 +44,10 @@
       {
         "from": "templates",
         "to": "templates"
+      },
+      {
+        "from": "build/demologo.png",
+        "to": "build/demologo.png"
       }
     ],
     "asarUnpack": [
