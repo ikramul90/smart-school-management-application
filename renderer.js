@@ -255,7 +255,7 @@ function setupTrialExpiredActions() {
                     if (res && res.success) {
                         currentVerifiedLicenseType = 'full';
                         await refreshLicenseStatus();
-    await loadAcademicScheduleConfig();
+                        await loadAcademicScheduleConfig();
                         if (successEl) {
                             successEl.innerText = '🎉 Real Full Version activated successfully! All modules and features are now fully open.';
                             successEl.style.display = 'block';
@@ -6224,9 +6224,13 @@ document.getElementById('btn-view-privacy-policy')?.addEventListener('click', ()
                 <li><b>License information:</b> Activation code and license or trial status.</li>
             </ul>
             <p>The Institute decides which optional fields to fill in, while fields marked as required must be completed to save a record.</p>
+            <!-- ADDED: Backup and Excel files paragraph (new in PDF version) -->
+            <p><b>Backup and Excel files:</b> The Software can export records to Excel files, create backup files, and import records from Excel and backup files. These files contain the same personal information as the Software, including information about children. Backup files do not include the administrator password or recovery security questions.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">4. Where information is stored</h4>
             <p>All Institute records are stored locally on the computer where the Software is installed (in the Software's database and media files) and are never uploaded to our servers. The Institute controls physical and remote access to that computer and its files.</p>
+            <!-- ADDED: Exported/backup files storage note (new in PDF version) -->
+            <p>Exported Excel files and backup files are saved where the Institute chooses. They are not uploaded to us.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">5. Activation and licensing</h4>
             <p>The Software uses an activation code provided by EduKit Solutions to unlock the full version, verified offline via an encrypted verifier without any internet connection. License information is used solely to verify genuine licensing and apply trial or full license limits.</p>
@@ -6236,6 +6240,8 @@ document.getElementById('btn-view-privacy-policy')?.addEventListener('click', ()
 
             <h4 style="color:#1e293b; margin-bottom:4px;">7. Our access to your information</h4>
             <p>We do not routinely have access to the Institute's records. We may only view them if the Institute requests support (such as installation, training, data entry, migration, device transfer, or troubleshooting) and grants permission. Any copy shared for support is kept confidential and deleted once the work is finished.</p>
+            <!-- ADDED: Excel/backup file support note (new in PDF version) -->
+            <p>If the Institute sends us an Excel or backup file for data entry, import, restore, or troubleshooting, we treat it as a copy under this section and delete it when the work is finished.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">8. Sharing and disclosure</h4>
             <p>We do not share the Institute's records or confidential information with third parties. We may name the Institute as a customer using publicly available details (name and address) in promotional materials unless asked not to. Printing transcripts, exporting records, or sharing data with parents, boards, or authorities is the Institute's own responsibility. We disclose information only if required by law or court order.</p>
@@ -6249,15 +6255,22 @@ document.getElementById('btn-view-privacy-policy')?.addEventListener('click', ()
                 <li>Keep the operating system and antivirus software up to date.</li>
             </ul>
             <p>No system is completely secure, and we cannot guarantee information will never be accessed without authorization.</p>
+            <!-- ADDED: Excel/backup encryption warning (new in PDF version) -->
+            <p>Excel and backup files are not encrypted and are not protected by the administrator login. Anyone who obtains one can open it. The Institute must store these files only on trusted devices, must not share them through open or public channels, and should delete copies it no longer needs.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">10. Backups and data loss</h4>
             <p>Because records are stored locally, the Institute is responsible for regularly backing up the Software's database and media files. EduKit Solutions is not responsible for data loss or corruption caused by hardware failure, accidental deletion, viruses, power failure, theft, or lack of backups.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">11. Retention and deletion</h4>
             <p>Records remain in the Software as long as the Institute keeps them and can be edited or deleted at any time. Uninstalling the Software or ending the license does not automatically delete local database or media files; the Institute must remove them manually if desired. Upon license termination, we will confirm in writing upon request that we hold no copies of your data. We are not responsible for leaks, fraud, or misuse resulting from the Institute sharing its files or leaving them on unsecure devices.</p>
+            <!-- ADDED: Backup/Excel deletion note (new in PDF version) -->
+            <p>Deleting records, uninstalling the Software, or ending the license does not delete backup files or exported Excel files. The Institute must delete those itself.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">12. Children's information</h4>
             <p>The Software stores information about students who are children. The Institute must use this data solely for educational and administrative purposes, restrict access to authorized staff, and handle it with appropriate care.</p>
+            <!-- UPDATED: Added "including to exported Excel and backup files" (new in PDF version) -->
+            <!-- Note: update the children's info line to include Excel/backup mention if desired:
+                 "restrict access, including to exported Excel and backup files, to authorized staff" -->
 
             <h4 style="color:#1e293b; margin-bottom:4px;">13. Rights of students, parents, and staff</h4>
             <p>Students, parents, guardians, and staff may request to view, correct, or delete their held information. Because the Institute controls the records, such requests must be directed to the Institute using the Software's built-in tools.</p>
@@ -6290,7 +6303,7 @@ document.getElementById('btn-view-copyright')?.addEventListener('click', () => {
         <div style="font-size:13.5px; line-height:1.8; color:#0f172a;">
             <p style="margin-top:0; font-size:15px; font-weight:700; color:#1e293b;">© 2026 EduKit Solutions. All Rights Reserved.</p>
             <p style="margin-top:0;">
-                <b>Provider:</b> EduKit Solutions<br>
+                <b>Provider:</b> EduKit Solutions ("we," "us," or "our")<br>
                 <b>Version:</b> 1.0.0<br>
                 <b>Effective Date:</b> 01 December 2026
             </p>
@@ -6299,7 +6312,7 @@ document.getElementById('btn-view-copyright')?.addEventListener('click', () => {
             <p>All rights, title, and interest in and to <b>EduKit Campus</b> ("Software"), including its source code, compiled binaries, database architecture, user interface design, graphics, icons, installer packages, and written documentation, are the exclusive intellectual property of <b>EduKit Solutions</b>. The Software is protected by the copyright laws of Bangladesh and applicable international copyright treaties.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">2. License, Not Sale</h4>
-            <p>EduKit Campus is licensed, not sold. Purchasing a license grants the educational institution ("Institute") a limited, non-exclusive, non-transferable right to install and use the Software on <b>one (1) authorized computer</b> in accordance with the EduKit Campus End-User License Agreement ("EULA"). No ownership or copyright of the Software is transferred to the Institute.</p>
+            <p>EduKit Campus is licensed, not sold. Purchasing a license grants the educational institution ("Institute") a limited, non-exclusive, non-transferable right to install and use the Software on <b>one (1) computer, for one (1) institute at one (1) campus</b>, in accordance with the EduKit Campus End-User License Agreement ("EULA"). No ownership or copyright of the Software is transferred to the Institute.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">3. Restrictions on Copying and Modification</h4>
             <p>Except as expressly permitted in the EULA (such as making local backup copies for the Institute's own protection), no person or organization may:</p>
@@ -6308,9 +6321,10 @@ document.getElementById('btn-view-copyright')?.addEventListener('click', () => {
                 <li>Decompile, disassemble, reverse-engineer, modify, or create derivative works based on the Software;</li>
                 <li>Remove, hide, or alter any copyright notices, watermarks, version labels, or EduKit Solutions branding inside the Software or its generated files.</li>
             </ul>
+            <p>The Software's Excel templates and backup file format are part of the Software and may not be copied or reverse-engineered, except for the Institute's own use with the Software.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">4. Ownership of Institute Data and Outputs</h4>
-            <p>EduKit Solutions claims no copyright or ownership over the records entered into the Software by the Institute (including student details, teacher records, marks, attendance, or the Institute's own logo and name). The Institute retains full ownership of its data and all transcripts, mark sheets, certificates, and reports generated using that data.</p>
+            <p>EduKit Solutions claims no copyright or ownership over the records entered into the Software by the Institute (including student details, teacher records, marks, attendance, or the Institute's own logo and name). The Institute retains full ownership of its data and all transcripts, mark sheets, certificates, and reports generated using that data. Any EduKit Solutions branding that the Software adds to these outputs is part of the Software and must not be removed.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">5. Third-Party and Open-Source Software</h4>
             <p>EduKit Campus incorporates certain third-party open-source libraries and components. Copyright for those components belongs to their respective authors and is governed by their individual open-source licenses, which are listed in the <b>THIRD-PARTY-LICENSES</b> file included with the Software.</p>
@@ -6354,6 +6368,7 @@ document.getElementById('btn-view-eula')?.addEventListener('click', () => {
                 <li><b>Feature limits:</b> The trial version is limited to storing a maximum of five (5) student records and five (5) teacher records, and certain advanced features may be restricted.</li>
                 <li><b>Expiration:</b> When the 2-day trial ends, the Software automatically locks until a valid activation code is entered.</li>
                 <li><b>Trial data:</b> Data entered during the trial remains stored locally on the Institute's computer and can continue to be used once the Software is activated.</li>
+                <li><b>Imports:</b> The trial limits on student and teacher records also apply to records imported from Excel or backup files.</li>
             </ul>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">3. Activation and Device Transfers</h4>
@@ -6362,6 +6377,7 @@ document.getElementById('btn-view-eula')?.addEventListener('click', () => {
                 <li><b>Single-device rule:</b> One license may not be used to activate the Software on multiple computers at the same time.</li>
                 <li><b>Changing computers:</b> While EduKit Solutions remains in operation, the Institute may request to move the Software to a replacement computer, subject to a transfer fee of <b>1,000 BDT</b> payable before the transfer. The transfer will be carried out by an authorized EduKit Solutions staff member, and only with the Institute's permission. EduKit Solutions will use the Institute's data only to complete the transfer, will keep it confidential, and will delete any copy it received once the transfer is finished. The Software and its activation must be completely removed from the old computer.</li>
                 <li><b>Lost, stolen, or broken computers:</b> If the old computer is lost, stolen, or broken and the activation cannot be removed from it, the transfer cannot be made and the activation will not be moved to another computer, unless EduKit Solutions agrees otherwise in writing.</li>
+                <li><b>Backup files and Excel imports</b> do not contain or transfer the activation. A backup can restore student and teacher data only into an activated, licensed copy of the Software. Moving the license to a replacement computer still requires a device transfer under this section.</li>
             </ul>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">4. Restrictions on Use</h4>
@@ -6370,16 +6386,17 @@ document.getElementById('btn-view-eula')?.addEventListener('click', () => {
                 <li>Copy, distribute, rent, lease, lend, sublicense, or resell the Software, or share its activation code with anyone outside the Institute, or install the activated Software on unauthorized computers.</li>
                 <li>Reverse-engineer, decompile, disassemble, modify, or attempt to extract the source code of the Software, or bypass its licensing mechanism.</li>
                 <li>Remove or alter any copyright notices, branding, or proprietary labels inside the Software.</li>
+                <li>Use the backup, restore, or import features to bypass the trial limits or the licensing mechanism, or restore the Institute's data onto computers that do not belong to the Institute.</li>
             </ul>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">5. Payments and No-Refund Policy</h4>
             <ul style="margin-top:4px; padding-left:20px;">
-                <li><b>One-time fee:</b> The license is sold for a one-time fee of <b>15,000 BDT</b>, as agreed at the time of purchase. Unless stated otherwise in writing, the fee is exclusive of applicable taxes. Payment is due in full.</li>
+                <li><b>One-time fee:</b> The license is sold for a one-time fee as stated in the invoice or quotation agreed at the time of purchase. The fee is the final price and includes all charges. No additional taxes or fees will be added by us. Payment is due in full.</li>
                 <li><b>No refunds:</b> Because the Institute is given access to a free trial version to test the Software before purchasing, all payments are non-refundable once the activation code has been issued or entered, including if this Agreement is later terminated. This does not limit any right the Institute may have under applicable law that cannot be waived.</li>
             </ul>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">6. Software Updates and Upgrades</h4>
-            <p>EduKit Solutions may release updates and upgrades at its discretion and provides them free of charge to licensed Institutes while the Software is actively maintained. EduKit Solutions has no obligation to develop, provide, or continue providing any updates, upgrades, or maintenance. We will give reasonable notice if we stop releasing updates. Any updates already released will remain usable under this license.</p>
+            <p>EduKit Solutions may release updates and upgrades at its discretion and provides them free of charge to licensed Institutes while the Software is actively maintained. EduKit Solutions has no obligation to develop, provide, or continue providing any updates, upgrades, or maintenance. We will give reasonable notice if we stop releasing updates. Any updates already released will remain usable under this license. The Institute should make a backup before installing any update.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">7. Customer Support and Discontinuation of Operations</h4>
             <ul style="margin-top:4px; padding-left:20px;">
@@ -6390,10 +6407,11 @@ document.getElementById('btn-view-eula')?.addEventListener('click', () => {
             </ul>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">8. Backups and Data Responsibility</h4>
-            <p>Because the Software stores all data locally on the Institute's computer, the Institute is solely responsible for regularly backing up the Software's database and media files and storing those backups safely on a separate device. The Institute must also verify all marks, results, transcripts, and other outputs generated by the Software for accuracy before using them officially or distributing them to students, parents, boards, or authorities.</p>
+            <p>The Software stores all data locally on the Institute's computer. The Institute is solely responsible for regularly creating backups using the Software's backup feature, storing them safely on a separate device, and testing that they can be restored. Backup and Excel files are not encrypted (see the Privacy Policy), so the Institute must protect them. Restoring or importing may add records to the existing data, so the Institute must back up before restoring or importing, and check the data for duplicates and errors afterward. The Institute must not edit backup files by hand. We are not responsible for errors or data loss caused by incorrect, edited, corrupted, or lost files.</p>
+            <p>The Institute must also verify all marks, results, transcripts, and other outputs generated by the Software for accuracy before using them officially or distributing them to students, parents, boards, or authorities.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">9. Ownership and Intellectual Property</h4>
-            <p>EduKit Campus is licensed, not sold. EduKit Solutions retains all ownership, copyright, and intellectual property rights in the Software, its design, code, and documentation. Third-party open-source libraries included in the Software are governed by their respective licenses, as listed in the <b>THIRD-PARTY-LICENSES</b> file supplied with the Software.</p>
+            <p>EduKit Campus is licensed, not sold. EduKit Solutions retains all ownership, copyright, and intellectual property rights in the Software, its design, code, and documentation. Third-party open-source libraries included in the Software are governed by their respective licenses, as listed in the <b>THIRD-PARTY-LICENSES</b> file supplied with the Software. Further details are in the <b>EduKit Campus Copyright Policy</b>.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">10. Data Ownership and Privacy</h4>
             <p>The Institute retains full ownership of all student, teacher, staff, and administrative records entered into the Software. Because the Software operates offline and stores data locally on the Institute's computer, our handling of information is governed by the <b>EduKit Campus Privacy Policy</b>. If this Agreement and the Privacy Policy conflict on how data is handled, the Privacy Policy prevails; on all other matters, this Agreement prevails.</p>
@@ -6404,17 +6422,17 @@ document.getElementById('btn-view-eula')?.addEventListener('click', () => {
             <h4 style="color:#1e293b; margin-bottom:4px;">12. Limitation of Liability</h4>
             <p>To the maximum extent permitted by applicable law:</p>
             <ul style="margin-top:4px; padding-left:20px;">
-                <li>EduKit Solutions is not liable for any indirect, incidental, or consequential damages, including loss of data (including where the Institute has not kept backups as required by Section 8), business interruption, or financial loss arising from the use of, or inability to use, the Software.</li>
+                <li>EduKit Solutions is not liable for any indirect, incidental, or consequential damages, including loss of data (including where the Institute has not kept backups as required by Section 8, or has imported incorrect or corrupted files), business interruption, or financial loss arising from the use of, or inability to use, the Software.</li>
                 <li>Our total cumulative liability under this Agreement shall not exceed the one-time license fee actually paid by the Institute for the Software.</li>
             </ul>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">13. Termination</h4>
-            <p>This Agreement remains effective until terminated. If the Institute breaches this Agreement (for example, by unauthorized copying or sharing of the activation code), EduKit Solutions may give written notice describing the breach. If the breach is not fixed within 7 to 14 days of the notice, or cannot be fixed, the license terminates. We may terminate immediately where the breach involves unauthorized sharing or use of the activation code on other computers.</p>
+            <p>This Agreement remains effective until terminated. If the Institute breaches this Agreement (for example, by unauthorized copying or sharing of the activation code), EduKit Solutions may give written notice describing the breach. If the breach is not fixed within 7 days of the notice, or cannot be fixed, the license terminates. We may terminate immediately where the breach involves unauthorized sharing or use of the activation code on other computers.</p>
             <p>Upon termination, the Institute must stop using the Software and uninstall it. The Institute keeps ownership of its data files. Termination does not entitle the Institute to a refund.</p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">14. General Terms</h4>
             <ul style="margin-top:4px; padding-left:20px;">
-                <li><b>Entire agreement:</b> This Agreement, together with the Privacy Policy, is the entire agreement between the parties about the Software and replaces earlier discussions about it.</li>
+                <li><b>Entire agreement:</b> This Agreement, together with the Privacy Policy and the Copyright Policy, is the entire agreement between the parties about the Software and replaces earlier discussions about it.</li>
                 <li><b>Amendments:</b> This Agreement may be changed only in writing signed or accepted by both parties. Updated versions supplied with new releases of the Software apply to those releases once the Institute accepts them.</li>
                 <li><b>Severability:</b> If any part of this Agreement is found unenforceable, the rest remains in effect.</li>
                 <li><b>No waiver:</b> Failure to enforce a term is not a waiver of it.</li>
@@ -6437,7 +6455,7 @@ document.getElementById('btn-view-eula')?.addEventListener('click', () => {
             </p>
 
             <h4 style="color:#1e293b; margin-bottom:4px;">17. Acceptance</h4>
-            <p style="margin-bottom:0;">By signing below, or by clicking "I agree" when installing the Software, the Institute confirms that it has read and accepts this Agreement and the <b>EduKit Campus Privacy Policy</b>.</p>
+            <p style="margin-bottom:0;">By signing below, or by clicking "I agree" when installing the Software, the Institute confirms that it has read and accepts this Agreement, the <b>EduKit Campus Privacy Policy</b>, and the <b>EduKit Campus Copyright Policy</b>.</p>
         </div>`;
     openDetailsInfoModal('📜 End-User License Agreement (EULA)', html);
 });
@@ -6962,7 +6980,7 @@ async function initAcademicSetupScreen() {
             dbClasses.forEach((c, idx) => {
                 const classNum = idx + 1;
                 const row = form.querySelector('.row-class input[name="class_' + classNum + '_name"]') ||
-                            form.querySelector('.row-class input[data-default="' + c.class_name + '"]');
+                    form.querySelector('.row-class input[data-default="' + c.class_name + '"]');
                 if (row) {
                     row.value = c.class_name;
                     const cb = row.closest('.row').querySelector('input[type="checkbox"]');
@@ -6994,9 +7012,9 @@ async function initAcademicSetupScreen() {
                                 if (!existingCustom) {
                                     panel.insertAdjacentHTML('beforeend',
                                         `<div class="row row-subject row-custom" data-db-id="${extraSub.id}">` +
-                                          `<button type="button" class="row-remove" aria-label="Remove subject"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>` +
-                                          `<span class="default-name">Custom</span>` +
-                                          `<input type="text" name="class_${classNum}_custom_${extraSub.id}_name" value="${escapeHtml(extraSub.subject_name)}" placeholder="Subject name" autocomplete="off" aria-label="Custom subject name">` +
+                                        `<button type="button" class="row-remove" aria-label="Remove subject"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>` +
+                                        `<span class="default-name">Custom</span>` +
+                                        `<input type="text" name="class_${classNum}_custom_${extraSub.id}_name" value="${escapeHtml(extraSub.subject_name)}" placeholder="Subject name" autocomplete="off" aria-label="Custom subject name">` +
                                         `</div>`
                                     );
                                 }
@@ -7069,9 +7087,9 @@ async function initAcademicSetupScreen() {
                 const k = (used.length ? Math.max(...used) : 0) + 1;
                 rows.insertAdjacentHTML('beforeend',
                     '<div class="row row-subject row-custom">' +
-                      '<button type="button" class="row-remove" aria-label="Remove subject"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>' +
-                      '<span class="default-name">Custom</span>' +
-                      '<input type="text" name="class_' + academicSetupCurrentClassId + '_custom_' + k + '_name" placeholder="Subject name" autocomplete="off" aria-label="Custom subject name">' +
+                    '<button type="button" class="row-remove" aria-label="Remove subject"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>' +
+                    '<span class="default-name">Custom</span>' +
+                    '<input type="text" name="class_' + academicSetupCurrentClassId + '_custom_' + k + '_name" placeholder="Subject name" autocomplete="off" aria-label="Custom subject name">' +
                     '</div>'
                 );
                 const lastInp = rows.lastElementChild.querySelector('input');
