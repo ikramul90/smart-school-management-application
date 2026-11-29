@@ -409,6 +409,7 @@ if (activationCodeInput) {
 window.addEventListener('DOMContentLoaded', async () => {
     const adminExists = await ipcRenderer.invoke('check-admin-exists');
     await refreshLicenseStatus();
+    await loadAcademicScheduleConfig();
     setupTrialExpiredActions();
     initStudentSearch();
     initTeacherSearch();
@@ -1309,6 +1310,42 @@ const MAIN_SUBJECT_POOLS = {
     "Class Nine (Business Studies)": ["Accounting", "Finance and Banking", "Business Entrepreneurship"],
     "Class Ten (Business Studies)": ["Accounting", "Finance and Banking", "Business Entrepreneurship"]
 };
+
+// Helper: resolves subject pool or nine/ten catalog even if class is renamed by user
+function getMainSubjectPool(classNameOrCls) {
+    if (!classNameOrCls) return null;
+    const name = typeof classNameOrCls === 'object' ? (classNameOrCls.class_name || '') : String(classNameOrCls);
+    if (MAIN_SUBJECT_POOLS[name]) return MAIN_SUBJECT_POOLS[name];
+    const lower = name.toLowerCase();
+    if (lower.includes('nine') || lower.includes('ten') || lower.includes('9') || lower.includes('10')) {
+        if (lower.includes('science')) return MAIN_SUBJECT_POOLS["Class Nine (Science)"];
+        if (lower.includes('humanities')) return MAIN_SUBJECT_POOLS["Class Nine (Humanities)"];
+        if (lower.includes('business') || lower.includes('commerce')) return MAIN_SUBJECT_POOLS["Class Nine (Business Studies)"];
+    }
+    return null;
+}
+
+function getClassCatalogList(classNameOrCls) {
+    if (!classNameOrCls) return [];
+    const name = typeof classNameOrCls === 'object' ? (classNameOrCls.class_name || '') : String(classNameOrCls);
+    if (CLASS_TO_CATALOG[name]) return CLASS_TO_CATALOG[name];
+    const lower = name.toLowerCase();
+    if (lower.includes('play') || lower.includes('nursery') || lower.includes('one') || lower.includes('two') || lower.includes('1') || lower.includes('2')) {
+        return SUBJECT_CATALOG.playNurseryOneTwo;
+    }
+    if (lower.includes('three') || lower.includes('four') || lower.includes('five') || lower.includes('3') || lower.includes('4') || lower.includes('5')) {
+        return SUBJECT_CATALOG.threeFourFive;
+    }
+    if (lower.includes('six') || lower.includes('seven') || lower.includes('eight') || lower.includes('6') || lower.includes('7') || lower.includes('8')) {
+        return SUBJECT_CATALOG.sixSevenEight;
+    }
+    if (lower.includes('nine') || lower.includes('ten') || lower.includes('9') || lower.includes('10')) {
+        if (lower.includes('science')) return SUBJECT_CATALOG.nineTenScience;
+        if (lower.includes('humanities')) return SUBJECT_CATALOG.nineTenHumanities;
+        if (lower.includes('business') || lower.includes('commerce')) return SUBJECT_CATALOG.nineTenBusiness;
+    }
+    return [];
+}
 const OPTIONAL_FALLBACK_SUBJECT = "Agriculture/Home Science";
 const ALL_OPTIONAL_SUBJECT_VARIANTS = [
     "Agriculture Studies",
@@ -1347,7 +1384,7 @@ function updateSubjectNameOptions() {
     const classId = document.getElementById('sub-class-select').value;
     const cls = allClassesCache.find(c => String(c.id) === String(classId));
     const nameSelect = document.getElementById('sub-name-select');
-    const list = (cls && CLASS_TO_CATALOG[cls.class_name]) || [];
+    const list = getClassCatalogList(cls);
     let optionsHtml = list.map(name => `<option value="${name}">${name}</option>`).join('');
     optionsHtml += `<option value="__custom__">Custom Subject</option>`;
     nameSelect.innerHTML = optionsHtml;
@@ -1686,7 +1723,7 @@ async function loadStudentsPage() {
 window.updateStudentSubjectSelection = function () {
     const classId = document.getElementById('st-class').value;
     const cls = allClassesForStudents.find(c => String(c.id) === String(classId));
-    const pool = cls && MAIN_SUBJECT_POOLS[cls.class_name];
+    const pool = getMainSubjectPool(cls);
     const panel = document.getElementById('stu-subject-selection');
 
     if (!pool) {
@@ -1696,10 +1733,11 @@ window.updateStudentSubjectSelection = function () {
         return;
     }
 
-    const isScience = cls.class_name === "Class Nine (Science)" || cls.class_name === "Class Ten (Science)";
+    const clsName = (cls?.class_name || '').toLowerCase();
+    const isScience = clsName.includes('science');
     const mandatoryScience = ["Physics", "Chemistry"];
 
-    const isBusiness = cls.class_name === "Class Nine (Business Studies)" || cls.class_name === "Class Ten (Business Studies)";
+    const isBusiness = clsName.includes('business') || clsName.includes('commerce');
     const mandatoryBusiness = ["Accounting", "Finance and Banking", "Business Entrepreneurship"];
 
     panel.style.display = 'block';
@@ -1738,7 +1776,7 @@ function updateOptionalSubjectOptions() {
     const sel = document.getElementById('stu-optional-select');
     if (!sel || !cls) return;
 
-    const pool = MAIN_SUBJECT_POOLS[cls.class_name] || [];
+    const pool = getMainSubjectPool(cls) || [];
     const checked = Array.from(document.querySelectorAll('.stu-main-checkbox:checked')).map(cb => cb.value);
 
     if (checked.length !== 3) {
@@ -1746,7 +1784,8 @@ function updateOptionalSubjectOptions() {
         return;
     }
 
-    const isBusiness = cls.class_name === "Class Nine (Business Studies)" || cls.class_name === "Class Ten (Business Studies)";
+    const clsName = (cls.class_name || '').toLowerCase();
+    const isBusiness = clsName.includes('business') || clsName.includes('commerce');
     let options;
     if (isBusiness) {
         options = ["Agriculture Studies", "Home Science"];
@@ -2201,7 +2240,7 @@ document.getElementById('btn-save-student').addEventListener('click', async () =
 
     // Nine/Ten only: exactly 3 Main subjects are mandatory (Optional is filled in automatically)
     const cls = allClassesForStudents.find(c => String(c.id) === String(s.class_id));
-    const pool = cls && MAIN_SUBJECT_POOLS[cls.class_name];
+    const pool = getMainSubjectPool(cls);
     let subjectSelections = null;
     if (pool && !editingArchiveStatus) {
         const mains = Array.from(document.querySelectorAll('.stu-main-checkbox:checked')).map(cb => cb.value);
@@ -3240,7 +3279,7 @@ function setPracticalCells(sheet, studentId, subjectId, thVal, prVal, totalVal) 
 // Economics, Agriculture Studies, Home Science, etc.) only if it is in their
 // saved selections. Every other subject applies to all students.
 function studentTakesSubject(studentId, subjectName) {
-    const pool = MAIN_SUBJECT_POOLS[currentClassName];
+    const pool = getMainSubjectPool(currentClassName);
     if (!pool) return true;
     if (!isNineTenChoosable(currentClassName, subjectName)) return true;
     const selections = marksSheet.selMap[studentId] || [];
@@ -4122,10 +4161,6 @@ async function loadTranscriptPreview() {
         status.textContent = 'Enter a valid year between 2000 and 2100.';
         return;
     }
-    if (!TRANSCRIPT_V100_CLASSES.includes(cls.class_name)) {
-        status.textContent = `The transcript template for ${cls.class_name} is not available yet (it currently covers Play to Class Ten).`;
-        return;
-    }
 
     const token = ++transcriptLoadToken;
     status.textContent = 'Loading students...';
@@ -4233,7 +4268,7 @@ async function loadTranscriptPreview() {
         });
 
         // ---- Class Nine / Ten extras: each student's Main/Optional subjects + the other department's totals ----
-        transcriptIsNineTen = !!MAIN_SUBJECT_POOLS[cls.class_name];
+        transcriptIsNineTen = !!getMainSubjectPool(cls);
         transcriptClassName = cls.class_name;
         transcriptStudentSubjects = {};
         transcriptSiblingEntries = [];
@@ -4396,7 +4431,7 @@ function buildMarksSheetState(sheet, examType) {
         selMap[r.student_id].push(r.subject_name);
     });
 
-    const pool = MAIN_SUBJECT_POOLS[currentClassName];
+    const pool = getMainSubjectPool(currentClassName);
     marksSheet = {
         examType,
         students: sheet.students,
@@ -5665,8 +5700,10 @@ const NINE_TEN_CMP_SUBJECT = 'Clothes/Manner/Presence';
 const NINE_TEN_PAPER_PAIRS = [['Bangla 1st', 'Bangla 2nd'], ['English 1st', 'English 2nd']];
 
 function isNineTenChoosable(className, subjectName) {
-    if (!className || (!className.includes('Nine') && !className.includes('Ten'))) return false;
-    const pool = MAIN_SUBJECT_POOLS[className] || [];
+    if (!className) return false;
+    const lower = String(className).toLowerCase();
+    if (!lower.includes('nine') && !lower.includes('ten') && !lower.includes('9') && !lower.includes('10')) return false;
+    const pool = getMainSubjectPool(className) || [];
     if (pool.includes(subjectName)) return true;
     if (ALL_OPTIONAL_SUBJECT_VARIANTS.includes(subjectName)) return true;
     return false;
@@ -5674,11 +5711,18 @@ function isNineTenChoosable(className, subjectName) {
 
 // Class-position totals of the OTHER department's students (used when "Combine departments" is ticked).
 async function loadNineTenSiblingTotals(cls, allSubjects, exams) {
-    const isNine = cls.class_name.startsWith('Class Nine (');
-    const prefix = isNine ? 'Class Nine (' : 'Class Ten (';
-    const siblings = transcriptClasses.filter(
-        c => c.class_name.startsWith(prefix) && c.id !== cls.id
-    );
+    const nameLower = (cls.class_name || '').toLowerCase();
+    const isNine = nameLower.includes('nine') || nameLower.includes('9');
+    const isTen = nameLower.includes('ten') || nameLower.includes('10');
+    if (!isNine && !isTen) return [];
+
+    const siblings = transcriptClasses.filter(c => {
+        if (c.id === cls.id) return false;
+        const cLower = (c.class_name || '').toLowerCase();
+        if (isNine && (cLower.includes('nine') || cLower.includes('9'))) return true;
+        if (isTen && (cLower.includes('ten') || cLower.includes('10'))) return true;
+        return false;
+    });
     if (!siblings.length) return [];
 
     const allEntries = [];
@@ -6906,16 +6950,55 @@ async function initAcademicSetupScreen() {
                 if (monthlyInput) monthlyInput.value = setupData.config.monthly_exams || 1;
             }
             // Populate classes display name and active status
-            if (Array.isArray(setupData.classes)) {
-                setupData.classes.forEach(c => {
-                    const row = form.querySelector('.row-class input[data-default="' + c.class_name + '"]');
-                    if (row) {
-                        row.value = c.class_name;
-                        const cb = row.closest('.row').querySelector('input[type="checkbox"]');
-                        if (cb) cb.checked = c.is_active !== 0;
+            const dbClasses = Array.isArray(setupData.classes) ? setupData.classes : [];
+            const dbSubjects = Array.isArray(setupData.subjects) ? setupData.subjects : [];
+
+            dbClasses.forEach((c, idx) => {
+                const classNum = idx + 1;
+                const row = form.querySelector('.row-class input[name="class_' + classNum + '_name"]') ||
+                            form.querySelector('.row-class input[data-default="' + c.class_name + '"]');
+                if (row) {
+                    row.value = c.class_name;
+                    const cb = row.closest('.row').querySelector('input[type="checkbox"]');
+                    if (cb) cb.checked = c.is_active !== 0;
+                }
+
+                // Populate subjects for this class
+                const panel = rowsOf(classNum);
+                if (panel) {
+                    const classSubs = dbSubjects.filter(s => s.class_id === c.id);
+                    if (classSubs.length > 0) {
+                        const standardRows = panel.querySelectorAll('.row:not(.row-custom)');
+                        standardRows.forEach((r, sIdx) => {
+                            if (classSubs[sIdx]) {
+                                const subObj = classSubs[sIdx];
+                                r.dataset.dbId = subObj.id;
+                                const txt = r.querySelector('input[type="text"]');
+                                const cb = r.querySelector('input[type="checkbox"]');
+                                if (txt) txt.value = subObj.subject_name;
+                                if (cb) cb.checked = subObj.is_active !== 0;
+                            }
+                        });
+
+                        // Any extra subjects in DB beyond standardRows are custom subjects
+                        if (classSubs.length > standardRows.length) {
+                            for (let k = standardRows.length; k < classSubs.length; k++) {
+                                const extraSub = classSubs[k];
+                                const existingCustom = panel.querySelector(`.row-custom[data-db-id="${extraSub.id}"]`);
+                                if (!existingCustom) {
+                                    panel.insertAdjacentHTML('beforeend',
+                                        `<div class="row row-subject row-custom" data-db-id="${extraSub.id}">` +
+                                          `<button type="button" class="row-remove" aria-label="Remove subject"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>` +
+                                          `<span class="default-name">Custom</span>` +
+                                          `<input type="text" name="class_${classNum}_custom_${extraSub.id}_name" value="${escapeHtml(extraSub.subject_name)}" placeholder="Subject name" autocomplete="off" aria-label="Custom subject name">` +
+                                        `</div>`
+                                    );
+                                }
+                            }
+                        }
                     }
-                });
-            }
+                }
+            });
         }
     } catch (e) {
         console.error('Error fetching academic setup data:', e);
@@ -7057,7 +7140,7 @@ async function initAcademicSetupScreen() {
                         const clsTxt = form.querySelector('input[name="class_' + classNum + '_name"]');
                         const defClsName = clsTxt ? clsTxt.dataset.default : '';
                         const currentClsName = clsTxt ? (clsTxt.value.trim() || defClsName) : '';
-                        const matchCls = dbClasses.find(c => c.class_name === defClsName || c.class_name === currentClsName) || dbClasses[+classNum - 1];
+                        const matchCls = dbClasses[+classNum - 1] || dbClasses.find(c => c.class_name === defClsName || c.class_name === currentClsName);
                         const classId = matchCls ? matchCls.id : null;
 
                         if (classId) {
@@ -7071,8 +7154,19 @@ async function initAcademicSetupScreen() {
                                 const isCustom = row.classList.contains('row-custom');
                                 const finalSubName = txt.value.trim() || txt.dataset.default || '';
                                 const isEnabled = cb ? cb.checked : true;
+                                const existingDbId = row.dataset.dbId ? parseInt(row.dataset.dbId, 10) : null;
 
-                                if (isCustom) {
+                                if (existingDbId) {
+                                    if (finalSubName) {
+                                        subjectsData.push({
+                                            id: existingDbId,
+                                            class_id: classId,
+                                            subject_name: finalSubName,
+                                            sequence_order: seq++,
+                                            is_active: isEnabled ? 1 : 0
+                                        });
+                                    }
+                                } else if (isCustom) {
                                     if (finalSubName) {
                                         subjectsData.push({
                                             is_new: true,
