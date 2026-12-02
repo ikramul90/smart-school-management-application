@@ -2602,6 +2602,7 @@ ipcMain.handle('sync-students-firestore', async () => {
         const rows = await new Promise((resolve, reject) => {
             db.all(
                 `SELECT s.id, s.student_id_number, s.dob, s.name, s.roll, s.status,
+                        s.fathers_name, s.mothers_name,
                         c.class_name, c.academic_year
                  FROM students s
                  LEFT JOIN classes c ON s.class_id = c.id
@@ -2626,6 +2627,8 @@ ipcMain.handle('sync-students-firestore', async () => {
                     student_id: docId,
                     dob: r.dob ? String(r.dob).trim() : null,
                     name: r.name || '',
+                    fathers_name: r.fathers_name || '',
+                    mothers_name: r.mothers_name || '',
                     roll_no: r.roll != null ? Number(r.roll) : null,
                     class_name: r.class_name || '',
                     academic_year: r.academic_year || new Date().getFullYear(),
