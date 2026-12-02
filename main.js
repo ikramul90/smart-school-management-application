@@ -2604,7 +2604,7 @@ ipcMain.handle('sync-students-firestore', async () => {
             db.all(
                 `SELECT s.id, s.student_id_number, s.dob, s.name, s.roll, s.status,
                         s.fathers_name, s.mothers_name,
-                        c.class_name, c.academic_year
+                        c.class_name
                  FROM students s
                  LEFT JOIN classes c ON s.class_id = c.id
                  WHERE s.status = 'Active'`,
@@ -2632,7 +2632,7 @@ ipcMain.handle('sync-students-firestore', async () => {
                     mothers_name: r.mothers_name || '',
                     roll_no: r.roll != null ? Number(r.roll) : null,
                     class_name: r.class_name || '',
-                    academic_year: r.academic_year || new Date().getFullYear(),
+                    academic_year: new Date().getFullYear(),
                     is_active: true,
                     updated_at: nowIso
                 }, { merge: true });
