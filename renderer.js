@@ -3686,6 +3686,8 @@ function openTranscriptPage() {
     const combineRowEl = document.getElementById('transcript-combine-row');
     if (combineRowEl) combineRowEl.style.display = 'none';
     document.getElementById('btn-generate-transcript').style.display = 'none';
+    const pubBtn = document.getElementById('btn-publish-transcript');
+    if (pubBtn) pubBtn.style.display = 'none';
     document.getElementById('transcript-preview').innerHTML = '';
     document.getElementById('transcript-status').textContent = 'Select a class to preview transcripts.';
 
@@ -4147,6 +4149,7 @@ function paintTranscriptPreview() {
 async function loadTranscriptPreview() {
     const status = document.getElementById('transcript-status');
     const generateBtn = document.getElementById('btn-generate-transcript');
+    const publishBtn = document.getElementById('btn-publish-transcript');
     const columnsSection = document.getElementById('transcript-columns-section');
     const optionsSection = document.getElementById('transcript-options-section');
     const preview = document.getElementById('transcript-preview');
@@ -4156,6 +4159,7 @@ async function loadTranscriptPreview() {
     const cls = transcriptClasses.find(c => String(c.id) === String(transcriptSelectedClassId));
 
     generateBtn.style.display = 'none';
+    if (publishBtn) publishBtn.style.display = 'none';
     columnsSection.style.display = 'none';
     if (optionsSection) optionsSection.style.display = 'none';
     preview.innerHTML = '';
@@ -4301,6 +4305,7 @@ async function loadTranscriptPreview() {
         columnsSection.style.display = 'block';
         if (optionsSection) optionsSection.style.display = 'block';
         generateBtn.style.display = 'inline-block';
+        if (publishBtn) publishBtn.style.display = 'inline-block';
         updateTrialUiIndicators();
         renderTranscriptToggles();
         paintTranscriptPreview();
@@ -4320,6 +4325,119 @@ if (showAllExamTotalsEl) {
         paintTranscriptPreview();
     });
 }
+// ============================================================
+// CLOUD SYNC & PUBLISH (FIRESTORE)
+// ============================================================
+const btnSyncStudentsCloud = document.getElementById('btn-sync-students-cloud');
+if (btnSyncStudentsCloud) {
+    btnSyncStudentsCloud.addEventListener('click', async () => {
+        const originalText = btnSyncStudentsCloud.textContent;
+        btnSyncStudentsCloud.disabled = true;
+        btnSyncStudentsCloud.textContent = 'Syncing...';
+        try {
+            const res = await ipcRenderer.invoke('sync-students-firestore');
+            if (res && res.success) {
+                alert(`Synced ${res.synced} active student(s) to Firestore.${res.skipped ? ` (${res.skipped} skipped without Student ID)` : ''}`);
+            } else {
+                alert('Sync failed: ' + (res?.error || 'Unknown error'));
+            }
+        } catch (err) {
+            alert('Sync failed: ' + err.message);
+        } finally {
+            btnSyncStudentsCloud.disabled = false;
+            btnSyncStudentsCloud.textContent = originalText;
+        }
+    });
+}
+
+const btnPublishTranscript = document.getElementById('btn-publish-transcript');
+if (btnPublishTranscript) {
+    btnPublishTranscript.addEventListener('click', async () => {
+        if (!transcriptStudents || !transcriptStudents.length) {
+            alert('Please select a class and load transcripts first.');
+            return;
+        }
+
+        const year = parseInt(document.getElementById('transcript-year').value, 10);
+        const test = document.getElementById('transcript-test').value; // 'Half Yearly' or 'Yearly'
+        const cls = transcriptClasses.find(c => String(c.id) === String(transcriptSelectedClassId));
+        const className = cls ? cls.class_name : '';
+        const isYearly = test === 'Yearly';
+        const t1Key = isYearly ? '3rd Monthly' : '1st Monthly';
+        const t2Key = isYearly ? '4th Monthly' : '2nd Monthly';
+        const t3Key = isYearly ? 'Yearly' : 'Half Yearly';
+        const nowIso = new Date().toISOString();
+
+        const payloads = [];
+        for (const st of transcriptStudents) {
+            const stId = st.student_id_number ? String(st.student_id_number).trim() : '';
+            if (!stId) continue;
+
+            const stMarks = transcriptMarksData[st.id] || {};
+            const subjectsObj = {};
+
+            for (const sub of transcriptSubjects) {
+                const m = stMarks[sub.id] || {};
+                const fullMarks = Number(sub.full_marks) || 100;
+                const highest = transcriptHighestBySubject[sub.id] ?? null;
+                const total = m.total != null ? Number(m.total) : null;
+                const pct = total != null ? (total / fullMarks) * 100 : null;
+                const grade = pct != null ? getGradeFromPercentage(pct) : { letter: null, point: null };
+
+                subjectsObj[sub.subject_name] = {
+                    full_marks: fullMarks,
+                    highest_in_class: highest,
+                    exams: {
+                        [t1Key]: m.m1 != null ? Number(m.m1) : null,
+                        [t2Key]: m.m2 != null ? Number(m.m2) : null,
+                        [t3Key]: m.m3 != null ? Number(m.m3) : null
+                    },
+                    term_summary: {
+                        [test]: {
+                            total: total,
+                            grade: grade.letter,
+                            grade_point: grade.point !== '-' && grade.point != null ? Number(grade.point) : null
+                        }
+                    }
+                };
+            }
+
+            payloads.push({
+                student_id: stId,
+                name: st.name || '',
+                roll_no: st.roll != null ? Number(st.roll) : null,
+                class_name: className,
+                academic_year: year,
+                last_published_term: test,
+                updated_at: nowIso,
+                subjects: subjectsObj
+            });
+        }
+
+        if (payloads.length === 0) {
+            alert('No students in this class have a Student ID assigned.');
+            return;
+        }
+
+        const originalText = btnPublishTranscript.textContent;
+        btnPublishTranscript.disabled = true;
+        btnPublishTranscript.textContent = 'Publishing...';
+        try {
+            const res = await ipcRenderer.invoke('publish-results-firestore', { transcripts: payloads });
+            if (res && res.success) {
+                alert(`Published ${res.published} student result(s) to Firestore.`);
+            } else {
+                alert('Publish failed: ' + (res?.error || 'Unknown error'));
+            }
+        } catch (err) {
+            alert('Publish failed: ' + err.message);
+        } finally {
+            btnPublishTranscript.disabled = false;
+            btnPublishTranscript.textContent = originalText;
+        }
+    });
+}
+
 document.getElementById('btn-generate-transcript').addEventListener('click', async () => {
     if (appLicenseStatus && appLicenseStatus.isTrial) {
         alert('Generating PDF is disabled in the Trial Version. Please upgrade to the full license to export transcript PDFs.');

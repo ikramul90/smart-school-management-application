@@ -2006,8 +2006,13 @@
                         <div class="transcript-preview-head">
                             <div id="transcript-status" class="marks-view-status">Select a class to preview transcripts.
                             </div>
-                            <button id="btn-generate-transcript" type="button" class="marks-view-btn"
-                                style="display:none;">Generate</button>
+                            <div style="display:flex; gap:8px; align-items:center; flex-shrink:0;">
+                                <button id="btn-publish-transcript" type="button" class="marks-view-btn"
+                                    style="display:none; white-space:nowrap;"
+                                    title="Publish displayed transcripts marks to Firestore">Publish to Cloud</button>
+                                <button id="btn-generate-transcript" type="button" class="marks-view-btn"
+                                    style="display:none; white-space:nowrap;">Generate</button>
+                            </div>
                         </div>
                         <div id="transcript-preview" class="transcript-preview"></div>
                     </div>
@@ -2015,7 +2020,12 @@
 
                 <!-- TAB CONTENT: STUDENTS DATABASE -->
                 <div id="db-students" class="tab-content">
-                    <h2 class="no-select">Student Registry</h2>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                        <h2 class="no-select" style="margin:0;">Student Registry</h2>
+                        <button id="btn-sync-students-cloud" type="button" class="marks-view-btn"
+                            style="white-space:nowrap; flex-shrink:0;"
+                            title="Sync active students (ID, DOB, Name, Roll, Class) to Firestore">Sync Students to Cloud</button>
+                    </div>
 
                     <!-- Enroll new student -->
                     <details id="student-details" class="no-select"

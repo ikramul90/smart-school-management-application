@@ -2573,3 +2573,104 @@ ipcMain.handle('import-backup-data', async (event, options) => {
         return { success: false, error: err.message };
     }
 });
+
+// ============================================================
+// FIREBASE FIRESTORE SYNC & PUBLISH
+// ============================================================
+let firestoreInstance = null;
+
+function getFirestore() {
+    if (firestoreInstance) return firestoreInstance;
+    const admin = require('firebase-admin');
+    const credPath = path.join(__dirname, 'credentials', 'tcsac-1-firebase-adminsdk-fbsvc-0051a8d4f9.json');
+    if (!fs.existsSync(credPath)) {
+        throw new Error('Firebase credentials file not found at: ' + credPath);
+    }
+    if (!admin.apps.length) {
+        const serviceAccount = require(credPath);
+        admin.initializeApp({
+            credential: admin.credential.cert(serviceAccount)
+        });
+    }
+    firestoreInstance = admin.firestore();
+    return firestoreInstance;
+}
+
+ipcMain.handle('sync-students-firestore', async () => {
+    try {
+        const firestore = getFirestore();
+        const rows = await new Promise((resolve, reject) => {
+            db.all(
+                `SELECT s.id, s.student_id_number, s.dob, s.name, s.roll, s.status,
+                        c.class_name, c.academic_year
+                 FROM students s
+                 LEFT JOIN classes c ON s.class_id = c.id
+                 WHERE s.status = 'Active'`,
+                [],
+                (err, r) => err ? reject(err) : resolve(r || [])
+            );
+        });
+
+        const validRows = rows.filter(r => r.student_id_number && String(r.student_id_number).trim() !== '');
+        const skipped = rows.length - validRows.length;
+        const nowIso = new Date().toISOString();
+
+        // Firestore batches support up to 500 operations per batch
+        for (let i = 0; i < validRows.length; i += 450) {
+            const chunk = validRows.slice(i, i + 450);
+            const batch = firestore.batch();
+            for (const r of chunk) {
+                const docId = String(r.student_id_number).trim();
+                const ref = firestore.collection('students').doc(docId);
+                batch.set(ref, {
+                    student_id: docId,
+                    dob: r.dob ? String(r.dob).trim() : null,
+                    name: r.name || '',
+                    roll_no: r.roll != null ? Number(r.roll) : null,
+                    class_name: r.class_name || '',
+                    academic_year: r.academic_year || new Date().getFullYear(),
+                    is_active: true,
+                    updated_at: nowIso
+                }, { merge: true });
+            }
+            await batch.commit();
+        }
+
+        return { success: true, synced: validRows.length, skipped };
+    } catch (err) {
+        console.error('sync-students-firestore error:', err);
+        return { success: false, error: err.message };
+    }
+});
+
+ipcMain.handle('publish-results-firestore', async (event, { transcripts }) => {
+    try {
+        if (!Array.isArray(transcripts) || transcripts.length === 0) {
+            return { success: false, error: 'No transcripts to publish.' };
+        }
+        const firestore = getFirestore();
+        let published = 0;
+        let skipped = 0;
+
+        for (let i = 0; i < transcripts.length; i += 450) {
+            const chunk = transcripts.slice(i, i + 450);
+            const batch = firestore.batch();
+            for (const item of chunk) {
+                if (!item.student_id) {
+                    skipped++;
+                    continue;
+                }
+                const docId = String(item.student_id).trim();
+                const ref = firestore.collection('results').doc(docId);
+                batch.set(ref, item, { merge: true });
+                published++;
+            }
+            await batch.commit();
+        }
+
+        return { success: true, published, skipped };
+    } catch (err) {
+        console.error('publish-results-firestore error:', err);
+        return { success: false, error: err.message };
+    }
+});
