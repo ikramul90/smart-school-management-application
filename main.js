@@ -2581,18 +2581,19 @@ let firestoreInstance = null;
 
 function getFirestore() {
     if (firestoreInstance) return firestoreInstance;
-    const admin = require('firebase-admin');
+    const { initializeApp, getApps, cert } = require('firebase-admin/app');
+    const { getFirestore: getAdminFirestore } = require('firebase-admin/firestore');
     const credPath = path.join(__dirname, 'credentials', 'tcsac-1-firebase-adminsdk-fbsvc-0051a8d4f9.json');
     if (!fs.existsSync(credPath)) {
         throw new Error('Firebase credentials file not found at: ' + credPath);
     }
-    if (!admin.apps.length) {
+    if (getApps().length === 0) {
         const serviceAccount = require(credPath);
-        admin.initializeApp({
-            credential: admin.credential.cert(serviceAccount)
+        initializeApp({
+            credential: cert(serviceAccount)
         });
     }
-    firestoreInstance = admin.firestore();
+    firestoreInstance = getAdminFirestore();
     return firestoreInstance;
 }
 
